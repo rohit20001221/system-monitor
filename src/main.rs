@@ -61,7 +61,7 @@ impl App {
         let mut app = Self {
             running: true,
             system,
-            host_name: System::host_name().unwrap(),
+            host_name: format!(" {} ", System::host_name().unwrap()),
             disks: Disks::new_with_refreshed_list().unwrap(),
             cpu_history: VecDeque::with_capacity(HISTORY_LEN),
             ram_history: VecDeque::with_capacity(HISTORY_LEN),
