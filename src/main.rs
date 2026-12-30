@@ -286,7 +286,7 @@ impl App {
         );
 
         frame.render_widget(
-            used_guage("SWAP", sys.free_swap(), sys.total_swap()),
+            used_guage("SWAP", sys.used_swap(), sys.total_swap()),
             swap_area,
         );
 
