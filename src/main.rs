@@ -12,6 +12,8 @@ use ratatui::{
     widgets::{Block, BorderType, Paragraph},
 };
 
+use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, System};
+
 const TICK_RATE: Duration = Duration::from_millis(500);
 const MUTED: Color = Color::DarkGray;
 const ACCENT: Color = Color::LightBlue;
@@ -22,11 +24,27 @@ fn main() -> io::Result<()> {
 
 struct App {
     running: bool,
+    system: System,
+    host_name: String,
+    os_name: String,
 }
 
 impl App {
     fn new() -> Self {
-        Self { running: true }
+        let mut system = System::new_all().unwrap();
+        std::thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
+
+        system.refresh_cpu_usage();
+
+        let mut app = Self {
+            running: true,
+            system,
+            os_name: System::long_os_version().unwrap(),
+            host_name: System::host_name().unwrap(),
+        };
+
+        app.on_tick();
+        app
     }
 
     fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
@@ -62,7 +80,10 @@ impl App {
         }
     }
 
-    fn on_tick(&mut self) {}
+    fn on_tick(&mut self) {
+        self.system.refresh_cpu_usage();
+        self.system.refresh_memory();
+    }
 
     fn render(&mut self, frame: &mut Frame) {
         let [header, top, history, processes, footer] = Layout::vertical([
@@ -78,8 +99,8 @@ impl App {
             Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)]).areas(top);
 
         self.render_header(frame, header);
-        frame.render_widget(panel("CPU"), cpu);
-        frame.render_widget(panel("Memory"), memory);
+        self.render_cpu(frame, cpu);
+        self.render_memory(frame, memory);
         frame.render_widget(panel("History"), history);
         frame.render_widget(panel("Processes"), processes);
         self.render_footer(frame, footer);
@@ -87,10 +108,14 @@ impl App {
 
     fn render_header(&mut self, frame: &mut Frame, area: Rect) {
         let sep = Span::styled("|", MUTED);
+        let uptime = System::uptime().unwrap();
+
         let line = Line::from(vec![
             "Ratatui Monitor".bold().fg(ACCENT),
-            sep,
-            Span::raw("live system monitor"),
+            sep.clone(),
+            self.host_name.clone().bold(),
+            sep.clone(),
+            Span::raw(format!("up {}h {}m", uptime / 3600, uptime % 3600 / 60)),
         ]);
 
         let block = Block::bordered()
@@ -110,6 +135,42 @@ impl App {
 
         let spans: Vec<Span> = [key("q", "quit")].into_iter().flatten().collect();
         frame.render_widget(Line::from(spans), area);
+    }
+
+    fn render_cpu(&self, frame: &mut Frame, area: Rect) {
+        let average = self.system.global_cpu_usage();
+
+        let lines: Vec<Line> = self
+            .system
+            .cpus()
+            .iter()
+            .enumerate()
+            .map(|(i, cpu)| Line::from(format!("core {i:>2}\t{:>3.0}%", cpu.usage())))
+            .collect();
+
+        let block = panel(format!("CPU {average:.0}%").as_str());
+
+        frame.render_widget(Paragraph::new(lines).block(block), area);
+    }
+
+    fn render_memory(&self, frame: &mut Frame, area: Rect) {
+        let gb = |bytes: u64| bytes as f64 / 1024.0 / 1024.0 / 1024.0;
+        let sys = &self.system;
+
+        let lines = vec![
+            Line::from(format!(
+                "RAM {:.1}/{:.1} GB",
+                gb(sys.used_memory()),
+                gb(sys.total_memory())
+            )),
+            Line::from(format!(
+                "SWAP {:.1}/{:.1} GB",
+                gb(sys.used_swap()),
+                gb(sys.total_swap())
+            )),
+        ];
+
+        frame.render_widget(Paragraph::new(lines).block(panel("Memory")), area);
     }
 }
 
