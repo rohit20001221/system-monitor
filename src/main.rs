@@ -1,8 +1,3 @@
-use std::{
-    io,
-    time::{Duration, Instant},
-};
-
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::{
     DefaultTerminal, Frame,
@@ -11,7 +6,10 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Paragraph},
 };
-
+use std::{
+    io,
+    time::{Duration, Instant},
+};
 use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, System};
 
 const TICK_RATE: Duration = Duration::from_millis(500);
